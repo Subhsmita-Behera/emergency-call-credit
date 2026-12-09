@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emergency Call Credit</title>
+  <style>
+    body { font-family: Arial; max-width: 420px; margin: 30px auto; padding: 10px; }
+    input, button { width: 100%; padding: 12px; margin: 6px 0; font-size: 16px; }
+    button { background: #d32f2f; color: white; border: 0; border-radius: 6px; cursor: pointer; }
+    button.green { background: #2e7d32; }
+    button.grey { background: #607d8b; }
+    #box { background: #f5f5f5; padding: 15px; border-radius: 8px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h2>🆘 Emergency Call Credit</h2>
+  <p>3 emergency calls within 8 days after your recharge expires.</p>
+
+  <input id="phone" placeholder="Enter mobile number">
+  <button class="grey" onclick="post('/api/expire')">Simulate: Plan Expired</button>
+  <button class="green" onclick="post('/api/recharge')">Simulate: Recharge Done</button>
+  <button onclick="post('/api/activate')">Activate Emergency Calls</button>
+
+  <input id="to" placeholder="Number to call (e.g. family / hospital)">
+  <button onclick="makeCall()">📞 Make Emergency Call</button>
+
+  <div id="box">Enter your number to begin.</div>
+
+  <script>
+    const phone = () => document.getElementById("phone").value;
+
+    async function post(url, extra = {}) {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({phone: phone(), ...extra})
+      });
+      show(await r.json());
+    }
+
+    function makeCall() {
+      post("/api/call", {to: document.getElementById("to").value});
+    }
+
+    function show(d) {
+      let h = d.error ? "⚠️ " + d.error : "<b>" + d.message + "</b>";
+      if (d.days_left !== undefined) h += "<br>Days left: " + d.days_left;
+      if (d.calls_left !== undefined) h += "<br>Calls left: " + d.calls_left;
+      if (d.max_minutes) h += "<br>Max per call: " + d.max_minutes + " min";
+      if (d.calls && d.calls.length)
+        h += "<br><br>Call history:<br>" + d.calls.map(c => c.to + " at " + c.time).join("<br>");
+      document.getElementById("box").innerHTML = h;
+    }
+  </script>
+</body>
+</html>
