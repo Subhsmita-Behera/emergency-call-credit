@@ -5,53 +5,253 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Emergency Call Credit</title>
   <style>
-    body { font-family: Arial; max-width: 420px; margin: 30px auto; padding: 10px; }
-    input, button { width: 100%; padding: 12px; margin: 6px 0; font-size: 16px; }
+    body { font-family: Arial, sans-serif; max-width: 440px; margin: 30px auto; padding: 10px; }
+    input, select, button { width: 100%; padding: 12px; margin: 6px 0; font-size: 16px; box-sizing: border-box; }
     button { background: #d32f2f; color: white; border: 0; border-radius: 6px; cursor: pointer; }
     button.green { background: #2e7d32; }
     button.grey { background: #607d8b; }
-    #box { background: #f5f5f5; padding: 15px; border-radius: 8px; margin-top: 10px; }
+    button.blue { background: #1565c0; }
+    button.small { width: auto; padding: 4px 10px; margin: 0 0 0 8px; font-size: 13px; background: #9e9e9e; }
+    h3 { margin-bottom: 4px; }
+    #box { background: #f5f5f5; padding: 15px; border-radius: 8px; margin-top: 10px; line-height: 1.6; }
+    #contactList { line-height: 2; }
+    a { font-size: 14px; }
   </style>
 </head>
 <body>
-  <h2>🆘 Emergency Call Credit</h2>
-  <p>3 emergency calls within 8 days after your recharge expires.</p>
+  <select id="lang" onchange="setLang()">
+    <option value="en">English</option>
+    <option value="or">ଓଡ଼ିଆ (Odia)</option>
+    <option value="hi">हिन्दी (Hindi)</option>
+  </select>
 
-  <input id="phone" placeholder="Enter mobile number">
-  <button class="grey" onclick="post('/api/expire')">Simulate: Plan Expired</button>
-  <button class="green" onclick="post('/api/recharge')">Simulate: Recharge Done</button>
-  <button onclick="post('/api/activate')">Activate Emergency Calls</button>
+  <h2 data-t="title"></h2>
+  <p data-t="sub"></p>
 
-  <input id="to" placeholder="Number to call (e.g. family / hospital)">
-  <button onclick="makeCall()">📞 Make Emergency Call</button>
+  <input id="phone" data-p="phone">
+  <button class="grey" onclick="post('/api/expire')" data-t="expire"></button>
+  <button class="green" onclick="post('/api/recharge')" data-t="recharge"></button>
 
-  <div id="box">Enter your number to begin.</div>
+  <h3 data-t="contactsTitle"></h3>
+  <input id="cname" data-p="namePh">
+  <input id="cnum" data-p="numPh">
+  <button class="blue" onclick="addContact()" data-t="addContact"></button>
+  <div id="contactList"></div>
 
-  <script>
-    const phone = () => document.getElementById("phone").value;
+  <button onclick="post('/api/activate')" data-t="activate"></button>
 
-    async function post(url, extra = {}) {
-      const r = await fetch(url, {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({phone: phone(), ...extra})
-      });
-      show(await r.json());
-    }
+  <h3 data-t="callTitle"></h3>
+  <select id="to"></select>
+  <input id="minutes" type="number" min="1" max="6" value="1" data-p="minPh">
+  <select id="reason">
+    <option value="medical" id="opt_medical"></option>
+    <option value="accident" id="opt_accident"></option>
+    <option value="family" id="opt_family"></option>
+    <option value="work" id="opt_work"></option>
+  </select>
+  <button onclick="makeCall()" data-t="call"></button>
 
-    function makeCall() {
-      post("/api/call", {to: document.getElementById("to").value});
-    }
+  <div id="box"></div>
+  <p><a href="/admin">Admin Dashboard</a></p>
 
-    function show(d) {
-      let h = d.error ? "⚠️ " + d.error : "<b>" + d.message + "</b>";
-      if (d.days_left !== undefined) h += "<br>Days left: " + d.days_left;
-      if (d.calls_left !== undefined) h += "<br>Calls left: " + d.calls_left;
-      if (d.max_minutes) h += "<br>Max per call: " + d.max_minutes + " min";
-      if (d.calls && d.calls.length)
-        h += "<br><br>Call history:<br>" + d.calls.map(c => c.to + " at " + c.time).join("<br>");
-      document.getElementById("box").innerHTML = h;
-    }
-  </script>
+<script>
+const T = {
+  en: {
+    title: "🆘 Emergency Call Credit",
+    sub: "6 minutes of emergency calling within 8 days after your recharge expires. Call people from your contact list.",
+    phone: "Enter your mobile number",
+    expire: "Demo: Plan Expired",
+    recharge: "Demo: Recharge Done",
+    contactsTitle: "My Contact List",
+    namePh: "Contact name",
+    numPh: "Contact number (10 digits)",
+    addContact: "Add Contact",
+    remove: "Remove",
+    noContacts: "No contacts saved yet.",
+    activate: "Activate Emergency Calls",
+    callTitle: "Make an Emergency Call",
+    pick: "Choose a contact",
+    emergencyNo: "Emergency number",
+    minPh: "Call duration in minutes (demo)",
+    call: "📞 Make Emergency Call",
+    medical: "Medical", accident: "Accident", family: "Family", work: "Work",
+    days: "Days left", minsLeft: "Minutes left", min: "min",
+    history: "Call history",
+    ACTIVE: "Your plan is active. Normal calling works.",
+    EXPIRED: "Plan expired. You can activate Emergency Calls.",
+    EMERGENCY: "Emergency Calls are active.",
+    ENDED: "Emergency period ended. Please recharge.",
+    NO_CALLS: "No emergency calling available.",
+    NOT_IN_CONTACTS: "This number is not in your contact list.",
+    BAD_NAME: "Please enter a name.",
+    BAD_NUMBER: "Enter a valid 10-digit number.",
+    TOO_MANY: "Contact list is full (maximum 20).",
+    BAD_MINUTES: "Enter at least 1 minute.",
+    TOO_LONG: "That is more than your remaining minutes.",
+    ALREADY_ACTIVE: "Your plan is already active.",
+    ALREADY_USED: "Already activated once.",
+    CONTACT_ADDED: "Contact saved.",
+    CONTACT_REMOVED: "Contact removed.",
+    NO_PHONE: "Please enter your mobile number first."
+  },
+  or: {
+    title: "🆘 ଜରୁରୀକାଳୀନ କଲ୍ କ୍ରେଡିଟ୍",
+    sub: "ରିଚାର୍ଜ ଶେଷ ହେବାର ୮ ଦିନ ମଧ୍ୟରେ ମୋଟ ୬ ମିନିଟ୍ ଜରୁରୀ କଲ୍। ଆପଣଙ୍କ କଣ୍ଟାକ୍ଟ ତାଲିକାର ଲୋକଙ୍କୁ କଲ୍ କରନ୍ତୁ।",
+    phone: "ଆପଣଙ୍କ ମୋବାଇଲ୍ ନମ୍ବର ଲେଖନ୍ତୁ",
+    expire: "ପ୍ରଦର୍ଶନ: ପ୍ଲାନ୍ ଶେଷ ହେଲା",
+    recharge: "ପ୍ରଦର୍ଶନ: ରିଚାର୍ଜ ହେଲା",
+    contactsTitle: "ମୋ କଣ୍ଟାକ୍ଟ ତାଲିକା",
+    namePh: "କଣ୍ଟାକ୍ଟର ନାମ",
+    numPh: "କଣ୍ଟାକ୍ଟ ନମ୍ବର (୧୦ ଅଙ୍କ)",
+    addContact: "କଣ୍ଟାକ୍ଟ ଯୋଡ଼ନ୍ତୁ",
+    remove: "ହଟାନ୍ତୁ",
+    noContacts: "ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି କଣ୍ଟାକ୍ଟ ସେଭ୍ ହୋଇନାହିଁ।",
+    activate: "ଜରୁରୀ କଲ୍ ସକ୍ରିୟ କରନ୍ତୁ",
+    callTitle: "ଜରୁରୀ କଲ୍ କରନ୍ତୁ",
+    pick: "କଣ୍ଟାକ୍ଟ ବାଛନ୍ତୁ",
+    emergencyNo: "ଜରୁରୀ ନମ୍ବର",
+    minPh: "କଲ୍ ସମୟ ମିନିଟ୍‌ରେ (ପ୍ରଦର୍ଶନ)",
+    call: "📞 ଜରୁରୀ କଲ୍ କରନ୍ତୁ",
+    medical: "ଚିକିତ୍ସା", accident: "ଦୁର୍ଘଟଣା", family: "ପରିବାର", work: "କାମ",
+    days: "ବାକି ଦିନ", minsLeft: "ବାକି ମିନିଟ୍", min: "ମିନିଟ୍",
+    history: "କଲ୍ ଇତିହାସ",
+    ACTIVE: "ଆପଣଙ୍କ ପ୍ଲାନ୍ ଚାଲୁ ଅଛି।",
+    EXPIRED: "ପ୍ଲାନ୍ ଶେଷ ହୋଇଛି। ଆପଣ ଜରୁରୀ କଲ୍ ସକ୍ରିୟ କରିପାରିବେ।",
+    EMERGENCY: "ଜରୁରୀ କଲ୍ ସକ୍ରିୟ ଅଛି।",
+    ENDED: "ଜରୁରୀ ଅବଧି ଶେଷ। ଦୟାକରି ରିଚାର୍ଜ କରନ୍ତୁ।",
+    NO_CALLS: "ଜରୁରୀ କଲ୍ ଉପଲବ୍ଧ ନାହିଁ।",
+    NOT_IN_CONTACTS: "ଏହି ନମ୍ବର ଆପଣଙ୍କ କଣ୍ଟାକ୍ଟ ତାଲିକାରେ ନାହିଁ।",
+    BAD_NAME: "ଦୟାକରି ନାମ ଲେଖନ୍ତୁ।",
+    BAD_NUMBER: "ଠିକ୍ ୧୦ ଅଙ୍କର ନମ୍ବର ଲେଖନ୍ତୁ।",
+    TOO_MANY: "କଣ୍ଟାକ୍ଟ ତାଲିକା ପୂର୍ଣ୍ଣ (ସର୍ବାଧିକ ୨୦)।",
+    BAD_MINUTES: "ଅତି କମରେ ୧ ମିନିଟ୍ ଲେଖନ୍ତୁ।",
+    TOO_LONG: "ଏହା ଆପଣଙ୍କ ବାକି ମିନିଟ୍‌ଠାରୁ ଅଧିକ।",
+    ALREADY_ACTIVE: "ପ୍ଲାନ୍ ପୂର୍ବରୁ ଚାଲୁ ଅଛି।",
+    ALREADY_USED: "ଏହା ପୂର୍ବରୁ ସକ୍ରିୟ ହୋଇସାରିଛି।",
+    CONTACT_ADDED: "କଣ୍ଟାକ୍ଟ ସେଭ୍ ହେଲା।",
+    CONTACT_REMOVED: "କଣ୍ଟାକ୍ଟ ହଟାଗଲା।",
+    NO_PHONE: "ଦୟାକରି ପ୍ରଥମେ ମୋବାଇଲ୍ ନମ୍ବର ଲେଖନ୍ତୁ।"
+  },
+  hi: {
+    title: "🆘 आपातकालीन कॉल क्रेडिट",
+    sub: "रिचार्ज खत्म होने के बाद 8 दिनों में कुल 6 मिनट की आपातकालीन कॉल। अपनी कॉन्टैक्ट लिस्ट के लोगों को कॉल करें।",
+    phone: "अपना मोबाइल नंबर दर्ज करें",
+    expire: "डेमो: प्लान खत्म",
+    recharge: "डेमो: रिचार्ज हो गया",
+    contactsTitle: "मेरी कॉन्टैक्ट लिस्ट",
+    namePh: "कॉन्टैक्ट का नाम",
+    numPh: "कॉन्टैक्ट नंबर (10 अंक)",
+    addContact: "कॉन्टैक्ट जोड़ें",
+    remove: "हटाएं",
+    noContacts: "अभी कोई कॉन्टैक्ट सेव नहीं है।",
+    activate: "आपातकालीन कॉल चालू करें",
+    callTitle: "आपातकालीन कॉल करें",
+    pick: "कॉन्टैक्ट चुनें",
+    emergencyNo: "आपातकालीन नंबर",
+    minPh: "कॉल की अवधि मिनट में (डेमो)",
+    call: "📞 आपातकालीन कॉल करें",
+    medical: "चिकित्सा", accident: "दुर्घटना", family: "परिवार", work: "काम",
+    days: "बचे दिन", minsLeft: "बचे मिनट", min: "मिनट",
+    history: "कॉल इतिहास",
+    ACTIVE: "आपका प्लान चालू है।",
+    EXPIRED: "प्लान खत्म हो गया। आप आपातकालीन कॉल चालू कर सकते हैं।",
+    EMERGENCY: "आपातकालीन कॉल चालू हैं।",
+    ENDED: "आपातकालीन अवधि खत्म। कृपया रिचार्ज करें।",
+    NO_CALLS: "आपातकालीन कॉल उपलब्ध नहीं है।",
+    NOT_IN_CONTACTS: "यह नंबर आपकी कॉन्टैक्ट लिस्ट में नहीं है।",
+    BAD_NAME: "कृपया नाम दर्ज करें।",
+    BAD_NUMBER: "सही 10 अंकों का नंबर दर्ज करें।",
+    TOO_MANY: "कॉन्टैक्ट लिस्ट भर गई है (अधिकतम 20)।",
+    BAD_MINUTES: "कम से कम 1 मिनट दर्ज करें।",
+    TOO_LONG: "यह आपके बचे हुए मिनट से ज्यादा है।",
+    ALREADY_ACTIVE: "आपका प्लान पहले से चालू है।",
+    ALREADY_USED: "यह पहले ही चालू किया जा चुका है।",
+    CONTACT_ADDED: "कॉन्टैक्ट सेव हो गया।",
+    CONTACT_REMOVED: "कॉन्टैक्ट हटा दिया गया।",
+    NO_PHONE: "कृपया पहले मोबाइल नंबर दर्ज करें।"
+  }
+};
+
+let lang = "en";
+let lastData = {contacts: []};
+const $ = id => document.getElementById(id);
+const phone = () => $("phone").value.trim();
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function setLang() {
+  lang = $("lang").value;
+  const t = T[lang];
+  document.querySelectorAll("[data-t]").forEach(el => el.textContent = t[el.dataset.t]);
+  document.querySelectorAll("[data-p]").forEach(el => el.placeholder = t[el.dataset.p]);
+  ["medical", "accident", "family", "work"].forEach(v => $("opt_" + v).textContent = t[v]);
+  renderContacts(lastData.contacts || []);
+}
+
+function renderContacts(contacts) {
+  const t = T[lang];
+  $("contactList").innerHTML = contacts.length
+    ? contacts.map(c =>
+        esc(c.name) + " - " + esc(c.number) +
+        "<button class='small' onclick=\"removeContact('" + esc(c.number) + "')\">" + t.remove + "</button>"
+      ).join("<br>")
+    : t.noContacts;
+
+  const sel = $("to");
+  const keep = sel.value;
+  sel.innerHTML = "<option value=''>" + t.pick + "</option>" +
+    contacts.map(c => "<option value='" + esc(c.number) + "'>" + esc(c.name) + " (" + esc(c.number) + ")</option>").join("") +
+    "<option value='112'>112 - " + t.emergencyNo + "</option>" +
+    "<option value='108'>108 - " + t.emergencyNo + "</option>";
+  sel.value = keep;
+}
+
+async function post(url, extra = {}) {
+  if (!phone()) { show({error: "NO_PHONE"}); return; }
+  const r = await fetch(url, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({phone: phone(), ...extra})
+  });
+  show(await r.json());
+}
+
+function addContact() {
+  post("/api/contacts/add", {name: $("cname").value, number: $("cnum").value});
+  $("cname").value = "";
+  $("cnum").value = "";
+}
+
+function removeContact(number) { post("/api/contacts/delete", {number: number}); }
+
+function makeCall() {
+  post("/api/call", {
+    to: $("to").value,
+    minutes: $("minutes").value,
+    reason: $("reason").value
+  });
+}
+
+function show(d) {
+  const t = T[lang];
+  let h = "";
+  if (d.error) {
+    h = "⚠️ " + (t[d.error] || d.error);
+  } else {
+    lastData = d;
+    renderContacts(d.contacts || []);
+    h = "<b>" + t[d.state] + "</b>";
+    if (d.note) h += "<br>✅ " + t[d.note];
+    if (d.days_left !== undefined) h += "<br>" + t.days + ": " + d.days_left;
+    if (d.minutes_left !== undefined) h += "<br>" + t.minsLeft + ": " + d.minutes_left;
+    if (d.calls && d.calls.length)
+      h += "<br><br>" + t.history + ":<br>" +
+        d.calls.map(c => esc(c.name) + " (" + t[c.reason] + ", " + c.minutes + " " + t.min + ") - " + esc(c.time)).join("<br>");
+  }
+  $("box").innerHTML = h;
+}
+
+setLang();
+</script>
 </body>
 </html>
